@@ -1,3 +1,4 @@
+import random
 import time
 import streamlit as st
 
@@ -52,6 +53,107 @@ MISSING_SHOCK_PENALTY = {
     3: 10.0,
 }
 
+
+def _build_fnb_pool() -> list[dict]:
+    # 30 distinct shocks for Food & Beverages: fizzlite, crispbites, dailyoat
+    templates = [
+        ("Heatwave Surge", "Hot weather spikes cold drink demand while salty snacks dip.", "Backing lower-churn, rising-demand products captured the heatwave lift.", (+6.0, -3.0, +0.2, +10.0), (-4.0, +5.0, -0.3, -8.0), (+2.0, -1.0, +0.1, +4.0)),
+        ("Batch Recall Buzz", "Freshness complaints hit salted snacks; shoppers shift to plant milk.", "Higher churn and rating drops hurt snack positions, while low-churn lines held stronger.", (0.0, 0.0, 0.0, 0.0), (-7.0, +11.0, -0.7, -13.0), (+6.0, -3.0, +0.2, +10.0)),
+        ("Cafe Menu Rollout", "Cafes expand plant-milk options; cola growth cools slightly.", "Tracking shifting market share and ratings helped capture late-round gains.", (-3.0, +3.0, -0.1, -5.0), (+2.0, -2.0, +0.1, +3.0), (+7.0, -4.0, +0.2, +12.0)),
+        ("Sugar Tax Rumor", "Policy talk targets sugary sodas; zero-sugar cola holds better.", "Lower-churn and steady-rating products weathered regulatory noise better.", (-5.0, +6.0, -0.3, -9.0), (-3.0, +4.0, -0.2, -6.0), (+5.0, -2.0, +0.2, +9.0)),
+        ("Festival Weekend Rush", "Weekend gatherings lift snacks and zero-sugar drinks together.", "Allocating to rising share with controlled churn boosted returns.", (+5.0, -2.0, +0.1, +8.0), (+5.0, -2.0, +0.1, +7.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Packaging Seal Glitch", "Minor lid leak complaints hit plant milk; cola stays strong.", "Reacting to churn/rating shifts prevented overexposure to affected lines.", (+4.0, -2.0, +0.1, +7.0), (+1.0, 0.0, 0.0, +2.0), (-6.0, +9.0, -0.5, -11.0)),
+        ("Fitness Influencer Trend", "Creators spotlight plant milk and light drinks for morning routines.", "Following positive rating and share momentum captured trend upside.", (+4.0, -2.0, +0.2, +7.0), (-5.0, +6.0, -0.3, -9.0), (+6.0, -3.0, +0.2, +11.0)),
+        ("Corn Syrup Price Spike", "Corn cost jumps pressure snack margins; plant milk gains ground.", "Avoiding high-churn products under cost pressure protected your fund.", (-2.0, +2.0, -0.1, -4.0), (-6.0, +8.0, -0.4, -11.0), (+5.0, -2.0, +0.1, +9.0)),
+        ("Convenience Store Promo", "End-cap promos boost cola and snack impulse buys.", "Backing lines with rising demand and solid ratings drove gains.", (+7.0, -3.0, +0.2, +11.0), (+4.0, -2.0, +0.1, +6.0), (-3.0, +2.0, -0.1, -4.0)),
+        ("Dairy Supply Tightening", "Farm supply tightens for dairy-adjacent lines; cola edges ahead.", "Shifting funds toward lower churn and higher share improved outcomes.", (+5.0, -2.0, +0.1, +8.0), (-2.0, +2.0, -0.1, -3.0), (-5.0, +7.0, -0.4, -9.0)),
+        ("Cold Brew Crossover", "Iced coffee fans test plant milk and zero-sugar fizz.", "Spotting rating gains early helped capture mid-round upside.", (+3.0, -1.0, +0.1, +6.0), (-4.0, +4.0, -0.2, -7.0), (+6.0, -3.0, +0.2, +10.0)),
+        ("Crunch Texture Praise", "Reviews praise extra-crunchy snack batches while drinks stay flat.", "Tracking rating and share upgrades pointed to the strongest mover.", (-1.0, +1.0, 0.0, -2.0), (+7.0, -4.0, +0.3, +12.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Monsoon Humidity Dip", "Rainy weather trims cold soda impulse buys temporarily.", "Cutting exposure to dipping share and rising churn reduced downside.", (-5.0, +5.0, -0.2, -8.0), (+3.0, -1.0, +0.1, +5.0), (+2.0, -1.0, +0.1, +4.0)),
+        ("Grocery Loyalty Drop", "Supermarket app discounts favor plant milk and snacks.", "Allocating to rising market share and lower churn paid off.", (+1.0, 0.0, 0.0, +1.0), (+5.0, -2.0, +0.1, +8.0), (+6.0, -3.0, +0.2, +10.0)),
+        ("Carbonation Shortage", "CO2 supply bottleneck slows fizzy drink bottling.", "Moving away from supply-constrained share drops kept funds safer.", (-7.0, +9.0, -0.5, -12.0), (+4.0, -2.0, +0.1, +7.0), (+5.0, -2.0, +0.1, +8.0)),
+        ("Late-Night Study Spree", "Exam week drives snack and light-drink orders.", "Backing lower-churn, higher-rating picks captured steady gains.", (+5.0, -2.0, +0.1, +8.0), (+4.0, -2.0, +0.1, +6.0), (-2.0, +1.0, 0.0, -3.0)),
+        ("Organic Label Scrutiny", "Labeling debate hits plant milk; cola and snacks stay calm.", "Protecting capital from rating and churn hits kept returns positive.", (+3.0, -1.0, +0.1, +5.0), (+2.0, -1.0, 0.0, +4.0), (-6.0, +8.0, -0.4, -10.0)),
+        ("Sports Match Surge", "Big match broadcasts boost snack bowls and cold beverages.", "Concentrating on rising demand lines lifted round performance.", (+6.0, -3.0, +0.2, +10.0), (+6.0, -3.0, +0.2, +9.0), (-3.0, +2.0, -0.1, -5.0)),
+        ("Retail Shelf Audit", "Low-selling SKUs lose prime shelf spots in one category.", "Reading share and churn signals accurately avoided laggards.", (+2.0, -1.0, +0.1, +3.0), (-6.0, +8.0, -0.4, -10.0), (+5.0, -2.0, +0.2, +9.0)),
+        ("Clean Ingredient Push", "Shoppers favor minimal-ingredient plant milk over snacks.", "Favoring strong ratings and falling churn drove gains.", (+2.0, -1.0, 0.0, +3.0), (-5.0, +6.0, -0.3, -8.0), (+7.0, -3.0, +0.2, +12.0)),
+        ("Summer Roadtrip Wave", "Highway travel lifts grab-and-go drinks and snacks.", "Backing rising market share with low churn captured the wave.", (+6.0, -2.0, +0.2, +9.0), (+5.0, -2.0, +0.1, +8.0), (-3.0, +2.0, -0.1, -4.0)),
+        ("Flavor Fatigue Dip", "Repeat buyers pause on one snack line; plant milk rises.", "Adjusting allocations after rating drops avoided drag.", (-1.0, +1.0, 0.0, -1.0), (-5.0, +7.0, -0.3, -9.0), (+6.0, -2.0, +0.2, +10.0)),
+        ("Vending Machine Upgrade", "Smart vending rollout favors fast-turning zero-sugar drinks.", "Tracking share and rating gains helped capture the upside.", (+7.0, -3.0, +0.2, +11.0), (-2.0, +2.0, -0.1, -3.0), (+2.0, -1.0, +0.1, +4.0)),
+        ("Spice Blend Backlash", "New seasoning gets mixed reviews; drinks gain share.", "Stepping clear of rising churn and rating dips protected funds.", (+4.0, -2.0, +0.1, +7.0), (-7.0, +10.0, -0.6, -12.0), (+3.0, -1.0, +0.1, +5.0)),
+        ("Brunch Trend Boom", "Weekend brunch demand lifts plant milk and light drinks.", "Following positive momentum across share and ratings paid off.", (+4.0, -1.0, +0.1, +7.0), (-3.0, +3.0, -0.2, -5.0), (+6.0, -3.0, +0.2, +10.0)),
+        ("Freight Rate Hike", "Higher trucking rates squeeze high-volume snack margins.", "Avoiding high-churn lines facing cost headwinds kept returns strong.", (-1.0, +1.0, 0.0, -2.0), (-6.0, +9.0, -0.5, -11.0), (+4.0, -2.0, +0.1, +7.0)),
+        ("Zero-Sugar Buzz", "Health-conscious buyers try zero-sugar cola in droves.", "Backing strong rating and share momentum captured solid profit.", (+8.0, -4.0, +0.3, +12.0), (-3.0, +3.0, -0.2, -5.0), (+1.0, -1.0, +0.1, +2.0)),
+        ("Regional Co-op Deal", "Regional co-ops feature plant milk and snacks on flyers.", "Allocating to rising demand lines boosted round returns.", (+1.0, 0.0, 0.0, +2.0), (+4.0, -2.0, +0.1, +6.0), (+6.0, -3.0, +0.2, +9.0)),
+        ("Heat Index Spike", "Sudden afternoon heat drives cold beverage replenishment.", "Moving into rising-share, lower-churn products lifted P&L.", (+7.0, -3.0, +0.2, +11.0), (-4.0, +5.0, -0.3, -8.0), (+2.0, -1.0, +0.1, +4.0)),
+        ("Shelf-Life Praise", "Longer-lasting batches boost buyer confidence in plant milk.", "Reading churn and rating improvements accurately drove gains.", (+1.0, -1.0, 0.0, +2.0), (-3.0, +3.0, -0.2, -5.0), (+7.0, -4.0, +0.2, +12.0)),
+    ]
+
+    events = []
+    for title, news, reason, d1, d2, d3 in templates:
+        events.append({
+            "title": title,
+            "news": news,
+            "reason": reason,
+            "deltas": {
+                "fizzlite": {"share": d1[0], "churn": d1[1], "rating": d1[2], "impact": d1[3]},
+                "crispbites": {"share": d2[0], "churn": d2[1], "rating": d2[2], "impact": d2[3]},
+                "dailyoat": {"share": d3[0], "churn": d3[1], "rating": d3[2], "impact": d3[3]},
+            },
+        })
+    return events
+
+
+def _build_electronics_pool() -> list[dict]:
+    # 30 distinct shocks for Electronics: pulsephone, soundpods, notetab
+    templates = [
+        ("Freight Bottleneck", "Shipping delays slow phones and tablets; compact earbuds move fast.", "Backing lower-churn hardware with positive momentum outperformed delayed lines.", (-3.0, +4.0, -0.2, -6.0), (+4.0, -2.0, +0.1, +8.0), (-5.0, +6.0, -0.3, -10.0)),
+        ("Battery Drain Patch", "A phone firmware bug raises churn; earbuds and tablets stay steady.", "Avoiding high-churn products after rating drops protected your fund from losses.", (-6.0, +10.0, -0.6, -12.0), (+3.0, -2.0, +0.1, +6.0), (+3.0, -2.0, +0.2, +5.0)),
+        ("Campus Tech Wave", "Student demand lifts tablets and earbuds ahead of term.", "Allocating toward rising market share and strong ratings drove final-round returns.", (+1.0, -1.0, +0.1, +2.0), (+4.0, -2.0, +0.1, +7.0), (+8.0, -4.0, +0.3, +13.0)),
+        ("Audio Codec Review", "Tech reviewers praise low-latency earbuds; phone demand stays flat.", "Capturing rating and share upgrades on earbuds boosted returns.", (-1.0, +1.0, 0.0, -2.0), (+7.0, -3.0, +0.2, +12.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Display Panel Shortage", "Large screen panels tighten supply; earbuds surge ahead.", "Shifting away from share drops and higher churn kept funds protected.", (-4.0, +5.0, -0.2, -7.0), (+6.0, -3.0, +0.2, +10.0), (-6.0, +8.0, -0.4, -11.0)),
+        ("Stylus Update Buzz", "Note-taking tablet update sparks strong buyer interest.", "Backing rising market share with solid ratings paid off.", (-2.0, +2.0, -0.1, -3.0), (+2.0, -1.0, +0.1, +4.0), (+7.0, -3.0, +0.2, +11.0)),
+        ("Pocket Gear Craze", "Lightweight everyday carry gadgets trend across social feeds.", "Tracking lower churn and rising share captured momentum.", (+2.0, -1.0, +0.1, +3.0), (+7.0, -4.0, +0.3, +12.0), (-3.0, +3.0, -0.2, -5.0)),
+        ("Overheat Complaint", "Thermal complaints hit flagship phones; tablets and earbuds gain.", "Reacting to rating drops and rising churn prevented losses.", (-7.0, +10.0, -0.6, -12.0), (+4.0, -2.0, +0.1, +7.0), (+3.0, -2.0, +0.1, +5.0)),
+        ("Remote Work Bundle", "Hybrid workers pick up study tablets and wireless earbuds.", "Allocating to rising demand lines lifted round performance.", (+1.0, -1.0, 0.0, +1.0), (+5.0, -2.0, +0.2, +8.0), (+6.0, -3.0, +0.2, +10.0)),
+        ("Charging Case Recall", "Minor case defect slows one earbud line while phones steady.", "Avoiding churn spikes and rating dips protected your capital.", (+3.0, -1.0, +0.1, +5.0), (-6.0, +9.0, -0.5, -11.0), (+2.0, -1.0, +0.1, +4.0)),
+        ("Flash Sale Surge", "Weekend online deals lift phones and earbuds together.", "Backing rising share with controlled churn drove gains.", (+6.0, -2.0, +0.2, +9.0), (+5.0, -2.0, +0.1, +8.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Split-Screen Praise", "Productivity reviewers highlight multitasking on tablets.", "Following rating and share gains captured strong returns.", (-2.0, +2.0, -0.1, -3.0), (+2.0, -1.0, 0.0, +3.0), (+7.0, -3.0, +0.2, +12.0)),
+        ("Chip Wafer Allocation", "Semiconductor fab shift favors high-margin mobile chips.", "Reading share and churn shifts accurately improved outcomes.", (+6.0, -3.0, +0.2, +10.0), (-2.0, +2.0, -0.1, -3.0), (-4.0, +5.0, -0.2, -7.0)),
+        ("Commuter Noise Buzz", "Active noise cancellation lifts earbud adoption on transit.", "Backing lower-churn, higher-rating hardware boosted P&L.", (-1.0, +1.0, 0.0, -1.0), (+7.0, -3.0, +0.2, +12.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("App Compatibility Lag", "Some productivity apps lag on tablets; earbuds stay brisk.", "Cutting exposure to rising churn and rating dips paid off.", (-1.0, +1.0, 0.0, +1.0), (+4.0, -2.0, +0.1, +7.0), (-6.0, +8.0, -0.4, -10.0)),
+        ("Trade-In Bonus Week", "Carrier trade-in perks boost smartphone upgrades.", "Allocating toward rising market share captured the surge.", (+7.0, -3.0, +0.2, +11.0), (-2.0, +2.0, -0.1, -3.0), (-2.0, +2.0, -0.1, -4.0)),
+        ("Longer Battery Life Tip", "Users highlight multi-day endurance on compact gear.", "Tracking churn and rating strength drove positive returns.", (+2.0, -1.0, +0.1, +3.0), (+6.0, -3.0, +0.2, +10.0), (+3.0, -1.0, +0.1, +5.0)),
+        ("Accessory Bundle Deal", "Bundle offers pair tablets with audio gear for students.", "Backing rising share lines lifted round results.", (+1.0, 0.0, 0.0, +2.0), (+5.0, -2.0, +0.1, +8.0), (+6.0, -3.0, +0.2, +10.0)),
+        ("Glare Screen Critique", "Outdoor glare feedback slows tablet pickups briefly.", "Moving clear of rating and churn headwinds protected funds.", (+2.0, -1.0, +0.1, +4.0), (+3.0, -1.0, +0.1, +5.0), (-6.0, +8.0, -0.4, -10.0)),
+        ("Fast-Charge Hype", "Rapid-charge demos draw crowd interest to phones.", "Following share and rating momentum paid off.", (+6.0, -3.0, +0.2, +10.0), (-2.0, +1.0, 0.0, -2.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Lightweight Form Factor", "Slimmer tablet chassis wins back mobile buyers.", "Capturing share and rating improvements boosted returns.", (-2.0, +2.0, -0.1, -3.0), (+2.0, -1.0, 0.0, +3.0), (+7.0, -3.0, +0.2, +11.0)),
+        ("Bluetooth Stability Hit", "Pairing hiccups hit earbuds; phones and tablets hold.", "Avoiding high-churn products after rating drops kept funds safe.", (+3.0, -1.0, +0.1, +5.0), (-6.0, +9.0, -0.5, -11.0), (+3.0, -1.0, +0.1, +5.0)),
+        ("Creator Studio Push", "Digital sketchers adopt tablets for note and design work.", "Backing rising demand and strong ratings drove gains.", (-2.0, +2.0, -0.1, -3.0), (+2.0, -1.0, 0.0, +3.0), (+8.0, -4.0, +0.3, +12.0)),
+        ("Pocket Audio Boom", "Compact earbuds lead gift and impulse tech buys.", "Allocating to lower churn and rising share lifted P&L.", (-1.0, +1.0, 0.0, -2.0), (+7.0, -3.0, +0.2, +12.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Carrier Stock Delay", "Retail carrier restock lags slow phone sales.", "Shifting away from share drops protected your fund.", (-6.0, +8.0, -0.4, -10.0), (+4.0, -2.0, +0.1, +7.0), (+3.0, -2.0, +0.1, +6.0)),
+        ("Exam Prep Demand", "Students buy tablets and earbuds ahead of finals.", "Tracking rising share and ratings captured late gains.", (+1.0, -1.0, 0.0, +1.0), (+4.0, -2.0, +0.1, +7.0), (+7.0, -3.0, +0.2, +11.0)),
+        ("Camera Upgrade Buzz", "Low-light camera upgrades lift smartphone interest.", "Backing positive momentum and lower churn paid off.", (+7.0, -3.0, +0.2, +11.0), (-2.0, +2.0, -0.1, -3.0), (-2.0, +2.0, -0.1, -3.0)),
+        ("Fit Tip Upgrade", "New ear-tip sizes improve comfort and cut returns.", "Following churn reduction and rating gains boosted returns.", (-1.0, +1.0, 0.0, -1.0), (+6.0, -3.0, +0.2, +10.0), (-1.0, +1.0, 0.0, -2.0)),
+        ("Desk Setup Trend", "Clean desk setups boost tablets and wireless audio.", "Allocating toward rising market share lifted round P&L.", (+1.0, 0.0, 0.0, +2.0), (+5.0, -2.0, +0.1, +8.0), (+6.0, -3.0, +0.2, +9.0)),
+        ("Firmware Polish Wave", "Smooth software update lifts ratings across tablets.", "Reading rating and churn shifts accurately drove returns.", (-1.0, +1.0, 0.0, -2.0), (+2.0, -1.0, +0.1, +4.0), (+7.0, -3.0, +0.2, +11.0)),
+    ]
+
+    events = []
+    for title, news, reason, d1, d2, d3 in templates:
+        events.append({
+            "title": title,
+            "news": news,
+            "reason": reason,
+            "deltas": {
+                "pulsephone": {"share": d1[0], "churn": d1[1], "rating": d1[2], "impact": d1[3]},
+                "soundpods": {"share": d2[0], "churn": d2[1], "rating": d2[2], "impact": d2[3]},
+                "notetab": {"share": d3[0], "churn": d3[1], "rating": d3[2], "impact": d3[3]},
+            },
+        })
+    return events
+
+
 INDUSTRIES = {
     "Food & Beverages": {
         "products": [
@@ -59,38 +161,7 @@ INDUSTRIES = {
             {"id": "crispbites", "name": "CrispBites Chips", "tag": "Salted Snacks", "share": 36.0, "churn": 15.0, "rating": 4.1},
             {"id": "dailyoat", "name": "DailyOat Milk", "tag": "Plant Milk", "share": 18.0, "churn": 8.0, "rating": 4.7},
         ],
-        "events": [
-            {
-                "title": "Heatwave Surge",
-                "news": "Hot weather spikes cold drink demand while salty snacks dip.",
-                "reason": "Backing lower-churn, rising-demand products captured the heatwave lift.",
-                "deltas": {
-                    "fizzlite": {"share": +6.0, "churn": -3.0, "rating": +0.2, "impact": +10.0},
-                    "crispbites": {"share": -4.0, "churn": +5.0, "rating": -0.3, "impact": -8.0},
-                    "dailyoat": {"share": +2.0, "churn": -1.0, "rating": +0.1, "impact": +4.0},
-                },
-            },
-            {
-                "title": "Batch Recall Buzz",
-                "news": "Freshness complaints hit salted snacks; shoppers shift to plant milk.",
-                "reason": "Higher churn and rating drops hurt snack positions, while low-churn lines held stronger.",
-                "deltas": {
-                    "fizzlite": {"share": 0.0, "churn": 0.0, "rating": 0.0, "impact": 0.0},
-                    "crispbites": {"share": -7.0, "churn": +11.0, "rating": -0.7, "impact": -13.0},
-                    "dailyoat": {"share": +6.0, "churn": -3.0, "rating": +0.2, "impact": +10.0},
-                },
-            },
-            {
-                "title": "Cafe Menu Rollout",
-                "news": "Cafes expand plant-milk options; cola growth cools slightly.",
-                "reason": "Tracking shifting market share and ratings helped capture late-round gains.",
-                "deltas": {
-                    "fizzlite": {"share": -3.0, "churn": +3.0, "rating": -0.1, "impact": -5.0},
-                    "crispbites": {"share": +2.0, "churn": -2.0, "rating": +0.1, "impact": +3.0},
-                    "dailyoat": {"share": +7.0, "churn": -4.0, "rating": +0.2, "impact": +12.0},
-                },
-            },
-        ],
+        "shock_pool": _build_fnb_pool(),
     },
     "Electronics": {
         "products": [
@@ -98,38 +169,7 @@ INDUSTRIES = {
             {"id": "soundpods", "name": "SoundPods Pro", "tag": "Wireless Earbuds", "share": 24.0, "churn": 7.0, "rating": 4.7},
             {"id": "notetab", "name": "NoteTab Air", "tag": "Study Tablet", "share": 20.0, "churn": 11.0, "rating": 4.4},
         ],
-        "events": [
-            {
-                "title": "Freight Bottleneck",
-                "news": "Shipping delays slow phones and tablets; compact earbuds move fast.",
-                "reason": "Backing lower-churn hardware with positive momentum outperformed delayed lines.",
-                "deltas": {
-                    "pulsephone": {"share": -3.0, "churn": +4.0, "rating": -0.2, "impact": -6.0},
-                    "soundpods": {"share": +4.0, "churn": -2.0, "rating": +0.1, "impact": +8.0},
-                    "notetab": {"share": -5.0, "churn": +6.0, "rating": -0.3, "impact": -10.0},
-                },
-            },
-            {
-                "title": "Battery Drain Patch",
-                "news": "A phone firmware bug raises churn; earbuds and tablets stay steady.",
-                "reason": "Avoiding high-churn products after rating drops protected your fund from losses.",
-                "deltas": {
-                    "pulsephone": {"share": -6.0, "churn": +10.0, "rating": -0.6, "impact": -12.0},
-                    "soundpods": {"share": +3.0, "churn": -2.0, "rating": +0.1, "impact": +6.0},
-                    "notetab": {"share": +3.0, "churn": -2.0, "rating": +0.2, "impact": +5.0},
-                },
-            },
-            {
-                "title": "Campus Tech Wave",
-                "news": "Student demand lifts tablets and earbuds ahead of term.",
-                "reason": "Allocating toward rising market share and strong ratings drove final-round returns.",
-                "deltas": {
-                    "pulsephone": {"share": +1.0, "churn": -1.0, "rating": +0.1, "impact": +2.0},
-                    "soundpods": {"share": +4.0, "churn": -2.0, "rating": +0.1, "impact": +7.0},
-                    "notetab": {"share": +8.0, "churn": -4.0, "rating": +0.3, "impact": +13.0},
-                },
-            },
-        ],
+        "shock_pool": _build_electronics_pool(),
     },
 }
 
@@ -145,9 +185,10 @@ def _compute_return_pct(health: float, event_impact: float) -> float:
 
 
 def _compute_live_profit(products: list[dict], allocations: dict[str, float], event_idx: int) -> float:
-    if event_idx < 0:
+    session_events = st.session_state.get("session_events", [])
+    if event_idx < 0 or event_idx >= len(session_events):
         return 0.0
-    ev = INDUSTRIES[st.session_state.industry]["events"][event_idx]
+    ev = session_events[event_idx]
     profit = 0.0
     for prod in products:
         pid = prod["id"]
@@ -218,6 +259,7 @@ def init_state():
         "penalty_applied": 0.0,
         "missing_shocks": [],
         "products": [],
+        "session_events": [],
         "committed_allocs": {},
         "last_deltas": {},
         "triggered_reasons": [],
@@ -230,6 +272,9 @@ def init_state():
 
 def start_game(industry_name: str):
     now = time.time()
+    pool = INDUSTRIES[industry_name]["shock_pool"]
+    picked_events = random.sample(pool, k=min(TOTAL_SHOCKS, len(pool)))
+
     st.session_state.industry = industry_name
     st.session_state.game_start_time = now
     st.session_state.last_shock_time = now
@@ -239,6 +284,7 @@ def start_game(industry_name: str):
     st.session_state.penalty_applied = 0.0
     st.session_state.missing_shocks = []
     st.session_state.products = [dict(p) for p in INDUSTRIES[industry_name]["products"]]
+    st.session_state.session_events = picked_events
     st.session_state.committed_allocs = {p["id"]: 0.0 for p in st.session_state.products}
     for p in st.session_state.products:
         st.session_state[_alloc_key(p["id"], 0)] = 0.0
@@ -249,7 +295,7 @@ def start_game(industry_name: str):
 
 
 def _settle_shock(event_idx: int, allocations: dict[str, float], target_metrics: dict[str, dict[str, float]]):
-    ev = INDUSTRIES[st.session_state.industry]["events"][event_idx]
+    ev = st.session_state.session_events[event_idx]
     settled_products = []
     for prod in st.session_state.products:
         pid = prod["id"]
@@ -274,7 +320,7 @@ def begin_shock_animation(allocations: dict[str, float]):
     if idx >= TOTAL_SHOCKS or st.session_state.anim is not None:
         return
 
-    ev = INDUSTRIES[st.session_state.industry]["events"][idx]
+    ev = st.session_state.session_events[idx]
     total_a = round(sum(allocations.values()), 2)
     safe_allocs = (
         dict(allocations)
@@ -386,7 +432,7 @@ if st.session_state.page == "home":
 # PAGE 2: 3 CARDS + 4-MIN TIMER + LIVE SHOCK PROFIT
 # ==========================================
 elif st.session_state.page == "play":
-    ind_data = INDUSTRIES[st.session_state.industry]
+    session_events = st.session_state.session_events
     now = time.time()
 
     current_allocs = {
@@ -428,8 +474,8 @@ elif st.session_state.page == "play":
     st.markdown(timer_html, unsafe_allow_html=True)
 
     active_ev_idx = st.session_state.anim["event_idx"] if is_settling else (st.session_state.shock_index - 1)
-    if active_ev_idx >= 0:
-        ev = ind_data["events"][active_ev_idx]
+    if active_ev_idx >= 0 and active_ev_idx < len(session_events):
+        ev = session_events[active_ev_idx]
         if is_settling:
             tag_txt = "🔄 SHOCK IN PROGRESS — METRICS SHIFTING LIVE"
         elif shock_flash:
@@ -441,7 +487,7 @@ elif st.session_state.page == "play":
             unsafe_allow_html=True,
         )
 
-    active_deltas = ind_data["events"][active_ev_idx]["deltas"] if active_ev_idx >= 0 else {}
+    active_deltas = session_events[active_ev_idx]["deltas"] if 0 <= active_ev_idx < len(session_events) else {}
     live_allocations: dict[str, float] = {}
 
     card_cols = st.columns(3)
